@@ -90,17 +90,14 @@ A window opens: click **Install** and wait until it is done. If Terminal says th
 
 ```
 cd ~/Downloads &&
-git clone https://github.com/des-works-dev/Glasshopper.git &&
+git clone -q https://github.com/des-works-dev/Glasshopper.git &&
 cd Glasshopper &&
-./build.sh &&
-open -R build/Glasshopper.app
+./build.sh install
 ```
 
-It takes about a minute. A few warnings on the way are fine. At the end a Finder window opens with Glasshopper in it.
+It takes about a minute. Glasshopper lands in your Applications and opens by itself.
 
-**4. Drag Glasshopper into Applications** and open it from there.
-
-**5. Allow two things** when macOS asks, then quit Glasshopper from its menu and open it again:
+**4. Allow two things** in the window that appears, then click **Restart** in it:
 
 - **Accessibility**, to catch the shortcuts and bring windows forward.
 - **Screen Recording**, to show what is in the windows.
