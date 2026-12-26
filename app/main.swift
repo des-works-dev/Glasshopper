@@ -68,16 +68,18 @@ final class Delegate: NSObject, NSApplicationDelegate {
         soon?.cancel()
         let i = DispatchWorkItem { guard !Panel.shared.open, self.state.access else { return }
             let w = Windows.shared; w.noteTop(); w.refresh()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { guard !Panel.shared.open else { return }; let ids = w.missing(w.list().map(\.id)); w.shoot(ids, height: 600) { id, p in w.store([(id, p)]) } } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { guard !Panel.shared.open else { return }; let l = w.list(), ids = w.missing(l.map(\.id)); for pid in Set(l.map(\.pid)) { DispatchQueue.main.async { _ = w.icon(pid) } }   // one by one: the first grid does not wait for all of them
+                w.shoot(ids, height: 600) { id, p in w.store([(id, p)]) } } }
         soon = i; DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: i)
     }
 
     private var working = false
-    func begin() { guard !working, Keys.shared.start() else { return }; working = true; settle(); if let a = NSWorkspace.shared.frontmostApplication { Windows.shared.follow(a.processIdentifier) } }
+    func begin() { guard !working, !unseen, Keys.shared.start() else { return }; working = true; settle(); if let a = NSWorkspace.shared.frontmostApplication { Windows.shared.follow(a.processIdentifier) } }
     /// Always: permissions can be taken back at any time, and then the keyboard must be free at once.
     func look() {
         let a = AXIsProcessTrusted(), p = CGPreflightScreenCaptureAccess()
         if !a, working { working = false; Keys.shared.stop(); BarMenu.shared.close(); Panel.shared.close(); Windows.shared.follow(0) }
+        if state.pictures, !p { Windows.shared.forget() }
         if a != state.access || p != state.pictures { state.access = a; state.pictures = p; fit() }
         if a { begin(); Keys.shared.wake() }                   // wake: macOS may have switched the tap off while the permission was gone for a moment
     }
@@ -102,9 +104,10 @@ final class Delegate: NSObject, NSApplicationDelegate {
     private func calm(_ f: @escaping () -> Void) {
         guard IsSecureEventInputEnabled() || BarMenu.shared.secret, let was = NSWorkspace.shared.frontmostApplication, was.processIdentifier != getpid() else {
             f(); if Panel.shared.open, NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() { Panel.shared.back = Sys.windows(onScreen: true).first { $0.layer == 0 && $0.pid != getpid() }.flatMap { NSRunningApplication(processIdentifier: $0.pid) } }; return }   // opened a second time in the Finder, we are in front without a window: the app under us gets the keyboard back
+        Panel.shared.back = was                              // before anything else can open: whatever closes first gives the keyboard back
         app.activate(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             let p = Panel.shared, now = NSWorkspace.shared.frontmostApplication?.processIdentifier
-            guard !p.open, !BarMenu.shared.open, now == getpid() || now == was.processIdentifier else { return }     // the user has gone on to something else meanwhile
+            guard !p.open, !BarMenu.shared.open, now == getpid() || now == was.processIdentifier else { if !p.open, now != getpid() { p.back = nil }; return }     // the user has gone on to something else meanwhile
             p.back = was; f(); if !p.open { p.close() } }                                 // nothing to show: the keyboard goes back at once
     }
     @objc func again() {

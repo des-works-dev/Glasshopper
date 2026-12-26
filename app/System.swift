@@ -19,14 +19,14 @@ enum Sys {
     private static let compose = sym("CGWindowListCreateImageFromArray", (@convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?).self)
     private static let shoot = sym("CGSHWCaptureWindowList", (@convention(c) (Int32, UnsafePointer<UInt32>, Int32, UInt32) -> Unmanaged<CFArray>?).self)
 
-    /// Puts one exact window in front, also across desktops.
-    static func front(_ pid: pid_t, _ wid: UInt32) {
-        guard let psnOf, let slFront, let slPost else { NSRunningApplication(processIdentifier: pid)?.activate(); return }
-        var p = PSN(); guard psnOf(pid, &p) == 0 else { return }; _ = slFront(&p, wid, 0x200)
+    /// Puts one exact window in front, also across desktops. What macOS has answered, 0 being yes: for the trace.
+    @discardableResult static func front(_ pid: pid_t, _ wid: UInt32) -> Int32 {
+        guard let psnOf, let slFront, let slPost else { NSRunningApplication(processIdentifier: pid)?.activate(); return -1 }
+        var p = PSN(); let found = psnOf(pid, &p); guard found == 0 else { return found }; let code = slFront(&p, wid, 0x200)
         var b = [UInt8](repeating: 0, count: 0xf8); b[4] = 0xf8; b[0x3a] = 0x10
         withUnsafeBytes(of: wid) { for i in 0..<4 { b[0x3c + i] = $0[i] } }
         for i in 0x20..<0x30 { b[i] = 0xff }
-        b[8] = 1; _ = slPost(&p, &b); b[8] = 2; _ = slPost(&p, &b)
+        b[8] = 1; let down = slPost(&p, &b); b[8] = 2; let up = slPost(&p, &b); return code != 0 ? code : down != 0 ? down : up
     }
 
     /// Brings the whole app with all its windows, as a click in the Dock does. It needs no Accessibility; the window used last there comes first.
@@ -75,7 +75,7 @@ enum Sys {
     static func visible(_ f: CGRect) -> Bool { var n: UInt32 = 0; return CGGetDisplaysWithRect(f, 0, nil, &n) == .success && n > 0 }   // menu bar programs park helper windows outside the screen
     /// The ordinary window in front of all others.
     static func top() -> UInt32? { front()?.id }
-    static func front() -> Raw? { windows(onScreen: true).first { $0.layer == 0 && $0.pid != getpid() && visible($0.frame) } }
+    static func front(in screen: [Raw] = windows(onScreen: true)) -> Raw? { screen.first { $0.layer == 0 && $0.pid != getpid() && visible($0.frame) } }
 
     static func resident() -> (rss: Double, footprint: Double) {   // megabytes
         var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)

@@ -144,8 +144,8 @@ struct Dial {
         before = Prefs.shared.now; self.screen = screen
         foot = screen.height - Tuning.low - Tuning.under; width = min(Tuning.least, screen.width - 48).rounded(.down)
     }
-    /// Built in advance, and a window may have been closed since: the rows are those on the screen now.
-    func keep(_ cards: [Card]) { rows = Rows(cards, screen: screen).rows.count }
+    /// Built in advance, and a window may have been closed since: `rows` are those on the screen now. Without them they are counted anew, for other cards.
+    func keep(_ cards: [Card], rows n: Int? = nil) { rows = n ?? Rows(cards, screen: screen).rows.count }
     /// The windows for the values of this moment: the same number of rows, in the middle of the screen, or higher if the pieces need the place.
     func grid(_ cards: [Card]) -> Rows {
         let end = top - Tuning.apart; var g = Rows(cards, screen: screen, count: rows, room: end - Tuning.edge)

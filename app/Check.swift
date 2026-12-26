@@ -51,6 +51,12 @@ enum Check {
         let back = plain.act == nil && !plain.swallow && k.event(.keyDown, key: 50, flags: c).act == .step(-1) && k.event(.keyDown, key: 10, flags: c).act == .step(-1)
         // opened from the menu: no key to let go, letters go nowhere, Return chooses
         k = KeyRules(all: Combo(mods: c)); k.stay(); let calm = k.event(.flagsChanged, key: 55, flags: c).act == nil && k.event(.flagsChanged, key: 55, flags: []).act == nil && k.event(.keyDown, key: 48, flags: []).act == .step(1) && k.event(.keyDown, key: 0, flags: []).swallow && k.event(.keyDown, key: 36, flags: []).act == .choose && k.held == nil
+        // there W, D and Q act only with ⌘, as their buttons say; after the last card one more ⌘W goes nowhere; a hang does not hand it to the app under the grid either
+        k = KeyRules(all: Combo(mods: c)); k.stay(); let typed = ([13, 2, 12] as [Int64]).allSatisfy { let e = k.event(.keyDown, key: $0, flags: []); return e.act == nil && e.swallow }, meant = k.event(.keyDown, key: 13, flags: c).act == .shut; k.empty(); let extra = k.event(.keyDown, key: 13, flags: c)
+        k = KeyRules(all: Combo(mods: c)); k.stay(); _ = k.event(.keyDown, key: 13, flags: c); _ = k.event(.flagsChanged, key: 55, flags: []); k.empty(); _ = k.event(.flagsChanged, key: 55, flags: c); let later = !k.event(.keyDown, key: 13, flags: c).swallow   // let go meanwhile: the next ⌘W belongs to the app
+        k = KeyRules(all: Combo(mods: c)); k.stay(); let held = k.hang(.keyDown, 13, c) && !k.hang(.flagsChanged, 55, [])
+        rule("a grid from the menu closes windows only with ⌘", typed && meant && extra.act == nil && extra.swallow && held && later, "\(typed) \(meant) \(extra) \(held) \(later)")
+        rule("a late key does not take the keys from a grid that is still seen", KeyRules.ends(late: .open(app: false, back: false)) && ![Act.step(1), .shut, .quit, .tuck, .down, .choose].contains { KeyRules.ends(late: $0) }, "7 cases")
         // a shortcut with ⇧ in it: opens forwards, ⇧ does not turn it back and may be let go; without ⇧ the keys stay with the apps; beside it ⌘Tab still goes back with ⇧
         k = KeyRules(all: Combo(key: 3, mods: [c, s])); let bare = k.event(.keyDown, key: 3, flags: c); _ = k.event(.keyUp, key: 3, flags: c)
         let front = k.event(.keyDown, key: 3, flags: [c, s]).act == .open(app: false, back: false) && k.event(.keyDown, key: 3, flags: [c, s]).act == .step(1) && k.event(.flagsChanged, key: 56, flags: c).act == nil && k.event(.keyDown, key: 3, flags: c).act == .step(1) && k.event(.keyDown, key: 50, flags: [c, s]).act == .step(-1) && k.event(.flagsChanged, key: 55, flags: []).act == .choose
@@ -71,7 +77,17 @@ enum Check {
         let m = Windows.merge
         rule("window order", m([], [1, 2, 3]) == [1, 2, 3] && m([1, 9, 2], [2, 1]) == [2, 1, 9] && m([1, 9, 2, 3], [3, 2, 1]) == [3, 2, 1, 9] && m([9, 1, 2], [2, 1]) == [2, 9, 1] && m([1, 9], [1, 4]) == [1, 9, 4] && m([1, 2], []) == [1, 2], "6 cases, 9 on another desktop")
         let h = Windows.whole
-        rule("a window that does not obey comes with its whole app", h(1, true, false, false) && h(1, true, true, false) && h(6, false, false, false) && !h(5, false, false, false) && !h(9, false, true, false) && !h(9, true, false, true), "6 cases")
+        rule("a window that does not obey comes with its whole app", h(true, false, false) && h(true, true, false) && h(false, true, false) && !h(false, false, false) && !h(true, true, true) && !h(false, true, true), "6 cases")
+        // front to back; 1 and 2 belong to one app, 3 and 4 to others, 5 lies above all windows
+        func raw(_ id: UInt32, _ pid: pid_t, _ x: CGFloat, layer: Int = 0) -> Sys.Raw { Sys.Raw(id: id, pid: pid, layer: layer, frame: CGRect(x: x, y: 0, width: 500, height: 400), shown: true, name: "") }
+        let a = raw(1, 71, 0), b = raw(2, 71, 100), x = raw(3, 72, 200), beside = raw(4, 73, 480), high = raw(5, 72, 0, layer: 3), all: (Sys.Raw) -> Bool = { _ in true }, c = Windows.cover
+        rule("a covered window has not come", c(1, [x, a], false, all)?.id == 3 && c(1, [b, x, a], false, all)?.id == 3 && c(1, [a, x], false, all) == nil && c(1, [b, a], false, all) == nil && c(1, [x, b, a], true, all)?.id == 2
+             && c(1, [beside, a], false, all) == nil && c(1, [high, a], false, all) == nil && c(5, [high, x], false, all) == nil && c(9, [x, a], false, all) == nil && c(1, [x, a], false, { $0.id != 3 }) == nil, "10 cases: another app, the same app, beside it, above all, on another desktop, a helper program")
+        rule("the keyboard alone is not believed", Windows.seen(1, in: [a, x], counts: all) && Windows.seen(1, in: [b, a], counts: all) && !Windows.seen(1, in: [x, a], counts: all) && !Windows.seen(9, in: [x, a], counts: all), "4 cases: in front, under a window of its own, covered, not on the screen")
+        let e = AXUIElementCreateApplication(getpid()), full: [Any] = [kAXWindowRole, kAXStandardWindowSubrole, "T", true], good = Windows.entry(e, 7, .success, full)
+        rule("a busy app does not lose its windows", Windows.entry(e, 7, .cannotComplete, []) == nil && good?.real == true && good?.standard == true && good?.minimised == true && good?.title == "T" && Windows.entry(e, 7, .success, ["", "", "", false])?.real == false && Windows.entry(e, 7, .success, [kAXWindowRole, kAXFloatingWindowSubrole, "", false])?.real == false, "4 cases")
+        let pick = Windows.pick
+        rule("the menu line of the right window", pick(["Inbox", "Inbox Archive"], "Inbox", ["Inbox Archive"]) == [0] && pick(["Inbox 7", "InboxArchive 3"], "Inbox", ["InboxArchive"]) == [0] && pick(["Same", "Same"], "Same", ["Same"]) == [0, 1] && pick(["Release Notes"], "Inbox", []) == [], "4 cases")
         let l = Windows.leave
         rule("a click inside an app is not lost", m([3] + l([1, 2], 2, false), [3, 2, 1]) == [3, 2, 1] && l([3, 1, 2], 2, true) == [3, 2, 1] && l([2, 1], 2, true) == [2, 1] && l([], 5, true) == [5], "4 cases")
         let big = CGRect(x: 100, y: 100, width: 900, height: 700)
@@ -101,7 +117,7 @@ enum Check {
             delegate.unseen = true; delegate.applicationDidFinishLaunching(Notification(name: .init("start"))); await wait(1.5)
             func hidden() -> Bool { delegate.help.map { w in !NSScreen.screens.contains { $0.frame.intersects(w.frame) } } ?? true }
             rule("window outside the screen", hidden(), delegate.help.map { "\($0.frame.origin)" } ?? "no window"); if !hidden() { delegate.help?.close() }
-            rule("start", AXIsProcessTrusted() ? Keys.shared.running : delegate.help != nil, "Accessibility \(AXIsProcessTrusted()), Screen Recording \(CGPreflightScreenCaptureAccess()), keys \(Keys.shared.running)")
+            rule("start, and the real keyboard is left alone", (AXIsProcessTrusted() || delegate.help != nil) && !Keys.shared.running, "Accessibility \(AXIsProcessTrusted()), Screen Recording \(CGPreflightScreenCaptureAccess()), keys \(Keys.shared.running)")
             let l = Windows.shared.list(); say("      windows listed without permissions: \(l.count)")
             if let folder, let w = delegate.help, let i = Sys.picture(UInt32(w.windowNumber), sharp: true) { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder + "/guide.png")) }
             delegate.timer?.invalidate(); delegate.state.access = true; delegate.state.pictures = true; await wait(0.3); delegate.fit(); await wait(0.5)
@@ -174,13 +190,15 @@ enum Check {
                 say("      closing one of \(n): frames \(gaps.count), gaps " + gaps.prefix(40).map { String(Int($0.rounded())) }.joined(separator: " ")); p.close(); await wait(0.4) }
         case "speed":                                         // alone on the machine: other work spoils the numbers
             if let d = ProcessInfo.processInfo.environment["DELAY"].flatMap(Double.init) { p.delay = d; say("      delay \(Int(d * 1000)) ms: the grid is prepared in advance, as in real use") }   // without it the worst case, a delay of 0
+            func stored(_ n: Int) -> [Card] { let l = cards(n); Windows.shared.store(l.compactMap { c in c.image.map { (c.id, $0) } }); for c in l { c.image = nil }; return l }   // as in life: the pictures of the last time have to be unpacked first
             p.warm(); await wait(0.6)
-            for round in 0..<16 { let list = cards([11, 5, 22, 2][round % 4]); await wait(0.1); open(list); await wait(0.35); p.close(); await wait(0.1) }
-            for n in [11, 22] { await wait(2.6); open(cards(n)); await wait(0.35); p.close() }   // after a pause, as in life
+            for round in 0..<16 { let list = stored([11, 5, 22, 2][round % 4]); await wait(0.4); open(list); await wait(0.35); p.close(); await wait(0.1) }
+            for n in [11, 22] { let list = stored(n); await wait(2.6); open(list); await wait(0.35); p.close() }   // after a pause, as in life
             for x in p.parts.suffix(6) { say("      " + x) }
             let order = (0..<16).map { [11, 5, 22, 2][$0 % 4] } + [11, 22]
             if p.times.count == order.count { say("      worst by windows: " + [2, 5, 11, 22].map { n in String(format: "%d: %.0f ms", n, zip(order, p.times).filter { $0.0 == n }.map(\.1).max() ?? 0) }.joined(separator: ", ")) }
-            speed(p.times)
+            rule("no grid is missing from the measurement", p.times.count == order.count, "\(p.times.count) of \(order.count)")   // one later than 0.35 s is closed before it is measured
+            speed(p.times); say("      not in it: the list of windows, up to 30 ms before the grid is begun")
         case "settings":                                      // saving, spoilt values, the pieces under the grid played with a real mouse and keys
             let name = "io.github.des-works-dev.glasshopper.check\(folder == nil ? "" : ".pictures")", box = UserDefaults(suiteName: name)!; box.removePersistentDomain(forName: name)
             let a = Prefs(box), new = Combo(key: 49, mods: [.maskControl, .maskCommand]), clean = a.now == Prefs.first && a.accepted
@@ -302,9 +320,9 @@ enum Check {
                 let g = u.grid(list), old = Rows(list, screen: size, count: u.rows, room: u.top - Tuning.apart - Tuning.edge); if old.box.height > u.top - Tuning.apart { before += 1 }
                 if g.box.minY < 0 || g.box.minX < 0 || g.box.maxX > size.width { over.append("\(Int(size.width))×\(Int(size.height)) \(n)\(part == 1 ? " large" : "")") } } } }
             prefs.now = Prefs.first; rule("many windows fit above the settings", over.isEmpty, "32 cases, \(before) of them only with fewer rows" + (over.isEmpty ? "" : "; over: " + over.joined(separator: ", ")))
-            stage?.contentView = nil; stage?.close(); stage = nil; weak let gone = p.model.tune; await wait(3); rule("closed settings leave memory", gone == nil && Card.alive == 0, "cards \(Card.alive)")
+            stage?.contentView = nil; stage?.close(); stage = nil; p.close(); p.present(cards(3), sel: 1, at: DispatchTime.now().uptimeNanoseconds); p.perform(.tune, 0); weak let gone = p.model.tune; let stood = gone != nil; p.close(); await wait(3); rule("closed settings leave memory", stood && gone == nil && Card.alive == 0, "cards \(Card.alive)")
         case "way":                                           // pictures of the settings on their way in, slowed down, over a drawn page inside the same window: is the glass whole from its first moment; then of the cards after one is closed
-            guard let folder else { return }
+            guard let folder else { say("a folder for the pictures is needed"); exit(2) }
             let r = NSRect(origin: .zero, size: (NSScreen.main ?? NSScreen.screens[0]).frame.size), page = NSImage(size: r.size, flipped: true) { r in
                 NSImage(contentsOfFile: Bundle.main.bundlePath + "/../assets/horizon.jpg")?.draw(in: r); NSColor.white.setFill(); NSRect(x: 0, y: 0, width: r.width / 2, height: r.height).fill()
                 for i in 0..<56 { ("Line \(i) of plain text, like an open document behind the grid, it shows the blur of the glass." as NSString).draw(at: NSPoint(x: 24, y: 12 + i * 20), withAttributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.black]) }; return true }
@@ -315,18 +333,24 @@ enum Check {
             open(cards(10)); await wait(0.5); Panel.slow = 12; let f = p.finish; p.finish = { $3(true) }; p.perform(.shut, 0); p.finish = f; await film("shut", [0.1, 0.7, 1.6, 4.5]); Panel.slow = 1; p.close(); await wait(0.3)
         case "short":                                         // many short presses, nothing shown: does the unseen grid pile up
             p.warm(); await wait(3); p.delay = Panel.patience; let a = Sys.resident()
-            for _ in 0..<40 { autoreleasepool { p.present(cards(11), sel: 1, at: DispatchTime.now().uptimeNanoseconds) }; await wait(Panel.patience * 0.8); p.perform(.choose, 0); await wait(0.05) }
-            await wait(8); let b = Sys.resident(); rule("short presses do not pile up memory", p.reveals == 0 && b.footprint - a.footprint < 15, String(format: "own %.0f → %.0f MB, total %.0f", a.footprint, b.footprint, b.rss)); memory()
+            func many(_ n: Int) async { for _ in 0..<n { autoreleasepool { p.present(cards(11), sel: 1, at: DispatchTime.now().uptimeNanoseconds) }; await wait(Panel.patience * 0.8); p.perform(.choose, 0); await wait(0.05) }; await wait(6) }
+            await many(40); let b = Sys.resident(); await many(40); let c = Sys.resident()
+            rule("nothing is added with every press", c.footprint - b.footprint < 3 && Card.alive == 0, String(format: "40 more presses: own %.1f → %.1f MB, cards %d", b.footprint, c.footprint, Card.alive))
+             rule("short presses do not pile up memory", p.reveals == 0 && b.footprint - a.footprint < 15, String(format: "own %.0f → %.0f MB, total %.0f", a.footprint, b.footprint, b.rss)); memory()
         case "memory":
             p.warm(); await wait(1); let a = Sys.resident(); say(String(format: "      after start %.0f MB (own %.0f)", a.rss, a.footprint))
             for n in [11, 14, 11] { open(cards(n)); await wait(0.8); let m = Sys.resident(); say(String(format: "      open, %d windows: %.0f MB (own %.0f)", n, m.rss, m.footprint)); p.close(); await wait(0.5) }
-            await wait(4); say("      alive after closing: cards \(Card.alive), windows \(GridHost.alive)"); memory()
+            await wait(4); rule("a closed grid leaves memory", Card.alive == 0 && GridHost.alive <= 1, "cards \(Card.alive), windows \(GridHost.alive)"); memory()
         default:
             keys(); history(); var geometry = true
             for n in [1, 2, 5, 11, 22, 40] { let g = Rows(cards(n), screen: CGSize(width: 1728, height: 1117)), f = Array(g.frames.joined()), all = CGRect(x: 0, y: 0, width: 1728, height: 1117)
                 if f.count != n || f.contains(where: { !all.contains($0) }) || f.indices.contains(where: { g.hit(CGPoint(x: f[$0].midX, y: f[$0].midY)) != $0 }) { geometry = false; say("  grid of \(n) does not fit") }
                 for i in f.indices where !f.indices.contains(g.vertical(i, down: true)) || !f.indices.contains(g.vertical(i, down: false)) { geometry = false } }
             rule("the grid fits and the mouse hits", geometry, "1, 2, 5, 11, 22, 40 windows")
+            var wide: [String] = [], cases = 0               // a small grid of many windows: more rows, never one row over both edges
+            for size in [CGSize(width: 1280, height: 800), CGSize(width: 1512, height: 982), CGSize(width: 1728, height: 1117), CGSize(width: 1920, height: 1080)] { for part in [0, 0.5, 1] { for n in stride(from: 10, through: 40, by: 1) { Prefs.shared.now[keyPath: Dial.size.path] = Dial.size.value(part)
+                let g = Rows(cards(n), screen: size).box; cases += 1; if g.minX < 0 || g.maxX > size.width || g.minY < 0 || g.maxY > size.height { wide.append("\(Int(size.width)) \(Int(Prefs.shared.now.look.size * 100)) % \(n)") } } } }
+            Prefs.shared.now = Prefs.first; rule("many windows stay on the screen at every size", wide.isEmpty, "\(cases) grids" + (wide.isEmpty ? "" : ", over: \(wide.count), " + wide.prefix(8).joined(separator: ", ")))
             var broken = 0                                    // the ends of all scales on small screens, with many windows: too full is allowed, sizes below zero and a crash are not
             for size in [CGSize(width: 960, height: 540), CGSize(width: 1280, height: 720)] { for n in [3, 11, 22, 40, 70] { let list = cards(n); for bits in 0..<32 {
                 for (k, d) in [Dial.pads, .gap, .text, .size, .round].enumerated() { Prefs.shared.now[keyPath: d.path] = d.value(bits >> k & 1 == 1 ? 1 : 0) }
@@ -347,6 +371,8 @@ enum Check {
                 p.present(some(), sel: 1, at: DispatchTime.now().uptimeNanoseconds); p.perform(.shut, 0); let once = calls == ["[1] false"] && ids() == [0, 2, 3]; reply?(true); await wait(0.05); let next = ids() == [0, 2, 3] && Int(p.model.sel) == 910_002 && p.model.grid.frames.joined().count == 3
                 p.perform(.quit, 0); let both = calls.last == "[0, 2] true" && ids() == [3]; reply?(false); let stays = ids() == [0, 2, 3] && Int(p.model.sel) == 910_002 && p.model.grid.frames.joined().count == 3; p.perform(.quit, 0); reply?(true); let app = ids() == [3] && Int(p.model.sel) == 910_003
                 p.perform(.shut, 0); reply?(true); let last = !p.open && went.isEmpty
+                var jumps: [Int] = []; for n in 5...33 { p.present(cards(n), sel: 1, at: DispatchTime.now().uptimeNanoseconds); p.perform(.shut, 0); await wait(0.02); let rows = p.model.grid.rows.count; p.perform(.tune, 0); if p.model.grid.rows.count != rows { jumps.append(n) }; p.close() }
+                rule("W, then S: the rows stay", jumps.isEmpty, "5 to 33 windows" + (jumps.isEmpty ? "" : ", jump: \(jumps)")); calls = []; reply = nil
                 p.present(some(), sel: 1, at: DispatchTime.now().uptimeNanoseconds); p.perform(.shut, 0); p.perform(.choose, 0); reply?(true); let quiet = went == [910_002] && !p.open; went = []
                 p.present(some(), sel: 1, at: DispatchTime.now().uptimeNanoseconds); p.perform(.shut, 0); p.perform(.choose, 0); reply?(false); let asks = went == [910_002, 910_001]; went = []
                 // the user moved on before the refusal came: the card returns, the choice and the switch stay
@@ -372,7 +398,11 @@ enum Check {
                 p.present(some(), sel: 1, at: DispatchTime.now().uptimeNanoseconds); p.perform(.tuck, 0); let moved = down == [910_001] && ids() == [0, 1, 2, 3] && p.model.sel == 910_002; answer?(true); let signed = p.cards[1].minimised && p.cards[1].sign == "dock.rectangle" && !End.of(p.cards[1]).contains(.tuck)
                 p.perform(.tuck, 0); let on = p.model.sel == 910_003; answer?(false); let returns = p.model.sel == 910_002 && !p.cards[2].minimised
                 p.perform(.step(-1), 0); p.perform(.tuck, 0); let once2 = down.count == 2; p.perform(.step(1), 0); p.perform(.choose, 0); let opens = went == [910_002] && !p.open; went = []
-                p.present(Array(some().prefix(1)), sel: 0, at: DispatchTime.now().uptimeNanoseconds); p.perform(.tuck, 0); answer?(true); let alone = !p.open && went.isEmpty; p.lower = lower
+                p.present(Array(some().prefix(1)), sel: 0, at: DispatchTime.now().uptimeNanoseconds); p.perform(.tuck, 0); answer?(true); let alone = !p.open && went.isEmpty
+                p.present(Array(some().prefix(2)), sel: 0, at: DispatchTime.now().uptimeNanoseconds); down = []; p.perform(.tuck, 0); p.perform(.tuck, 0); rule("D twice before the app answers", down == [910_000, 910_001] && !p.open && went.isEmpty, "\(down), open \(p.open), went \(went)"); p.close(); p.lower = lower
+                let early = DispatchTime.now().uptimeNanoseconds, closer = p.finish, lower2 = p.lower; var asked = 0; p.finish = { _, _, _, _ in asked += 1 }; p.lower = { _, _, _ in asked += 1 }
+                p.present(some(), sel: 1, at: early); p.perform(.quit, early); p.perform(.shut, early); p.perform(.tuck, early); let deaf = asked == 0 && p.cards.count == 4; p.perform(.shut, DispatchTime.now().uptimeNanoseconds)
+                rule("a key pressed before the grid is seen closes nothing", deaf && asked == 1, "\(deaf), after it \(asked)"); p.close(); p.finish = closer; p.lower = lower2; went = []
                 rule("D minimises the window, the selection moves on", moved && signed && on && returns && once2 && opens && alone, "\(moved) \(signed) \(on) \(returns) \(once2) \(opens) \(alone)")
                 p.present(some(), sel: 1, at: DispatchTime.now().uptimeNanoseconds); p.finish = { calls.append("\($0.map { Int($0) - 910_000 }) \($2)"); reply = $3 }; calls = []
                 let f = p.model.grid.frames.joined().map { $0 }, red = End.shut.frame(p.cards[1], in: f[1]), purple = End.quit.frame(p.cards[1], in: f[1]), yellow = End.tuck.frame(p.cards[1], in: f[1])

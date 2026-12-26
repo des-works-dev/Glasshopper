@@ -27,6 +27,7 @@ struct KeyRules {
     var tuning = false
     /// The grid has closed itself because nothing was left in it, and its keys are still held: one more W, Q or D was meant for it, not for the app in front.
     private var rest: CGEventFlags?
+    private var last: CGEventFlags = []                      // what was held with the last Q, W or D in a grid that no key holds
     static let shots: Set<Int64> = [20, 21, 23]              // ⌘⇧3, 4, 5: macOS takes its pictures of the screen here too
     static let mods: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl]
     init(all: Combo) { self.all = all }
@@ -51,8 +52,9 @@ struct KeyRules {
             switch key { case 36, 76: return (.save, true); case 53: return (.cancel, true); default: return (nil, !(KeyRules.shots.contains(key) && f.contains([.maskCommand, .maskShift]))) }
         }
         if let h = held {
-            if type == .flagsChanged { if m.isSuperset(of: h) { return (nil, false) }; held = nil; return (.choose, false) }
+            if type == .flagsChanged { if h.isEmpty { last = last.intersection(m) }; if m.isSuperset(of: h) { return (nil, false) }; held = nil; return (.choose, false) }
             guard type == .keyDown else { return (nil, false) }
+            if h.isEmpty, [letters.quit, letters.shut, letters.tuck].contains(key) { if m.isEmpty { return (nil, true) }; last = m }   // opened from the menu: only ⌘W closes there, as its button says; a word typed by mistake must not close one window after another
             switch key {
             case 48, turn: return (.step(shift ? -1 : 1), true)
             case 124: return (.step(1), true)
@@ -76,17 +78,19 @@ struct KeyRules {
         return (nil, false)
     }
     /// The grid opened from the menu: no key holds it, so it waits for Return, Esc or a click.
-    mutating func stay() { held = []; shifted = false }
+    mutating func stay() { held = []; shifted = false; last = [] }
     mutating func drop() { held = nil; tuning = false }
-    mutating func empty() { rest = held.flatMap { $0.isEmpty ? nil : $0 }; drop() }
+    mutating func empty() { rest = held.map { $0.isEmpty ? last : $0 }.flatMap { $0.isEmpty ? nil : $0 }; drop() }
     /// A key taken for the settings: its repeats and release are ours too.
     mutating func take(_ key: Int64) { taken.insert(key) }
     /// The app hangs: every key goes to macOS untouched, but Q, W and D under the keys that held the grid were meant for the grid that is still seen. True: keep this one.
     mutating func hang(_ type: CGEventType, _ key: Int64, _ f: CGEventFlags) -> Bool {
-        if let h = held, !h.isEmpty { rest = h }; held = nil; tuning = false; taken = []
+        if let h = held { let r = h.isEmpty ? f.intersection(KeyRules.mods) : h; if !r.isEmpty { rest = r } }; held = nil; tuning = false; taken = []
         guard let r = rest else { return false }; if !f.isSuperset(of: r) { rest = nil; return false }
         return type == .keyDown && [letters.quit, letters.shut, letters.tuck].contains(key)
     }
+    /// An act that comes to the app seconds late is dropped. Only a late press that was to open the grid ends its keys too: after any other one the grid is still seen, and W or Q must not go to the app under it.
+    static func ends(late a: Act) -> Bool { if case .open = a { return true }; return false }
     mutating func forget() { held = nil; tuning = false; taken = []; rest = nil }
 }
 
@@ -144,14 +148,14 @@ final class Keys {
             catcher = nil; feeler = nil; rules.take(key); DispatchQueue.main.async { f(key == 53 && c.holds.isEmpty ? nil : c) }; return nil
         }
         // a quick press can outlast the delay of the key repeat (250 ms here): the repeat moves on only when the key is clearly held
-        if type == .keyDown, e.getIntegerValueField(.keyboardEventAutorepeat) != 0, rules.held != nil, now - opened < 500_000_000 { return nil }
+        if type == .keyDown, e.getIntegerValueField(.keyboardEventAutorepeat) != 0, rules.held != nil, now < opened + 500_000_000 { return nil }
         let (act, swallow) = rules.event(type, key: e.getIntegerValueField(.keyboardEventKeycode), flags: e.flags, again: e.getIntegerValueField(.keyboardEventAutorepeat) != 0)
         if type == .keyDown, !swallow, !e.flags.intersection([.maskCommand, .maskControl]).isEmpty { ordered = now }
         if let act {
             if case .open = act { opened = now }
             if waiting == nil { waiting = now }
             DispatchQueue.main.async { defer { self.lock.lock(); self.waiting = nil; self.lock.unlock() }   // after the work: a hang inside it counts too
-                if DispatchTime.now().uptimeNanoseconds - now > Keys.stale { if act == .tune { self.perform(.cancel, now) } else { self.drop(now) }; return }   // the app was stuck: a switch seconds later would only surprise; S has given the whole keyboard to settings that will not come, so the grid goes too
+                if DispatchTime.now().uptimeNanoseconds - now > Keys.stale { if act == .tune { self.perform(.cancel, now) } else if KeyRules.ends(late: act) { self.drop(now) }; return }   // the app was stuck: a switch seconds later would only surprise; S has given the whole keyboard to settings that will not come, so the grid goes too
                 self.perform(act, now) }
         }
         return swallow ? nil : pass

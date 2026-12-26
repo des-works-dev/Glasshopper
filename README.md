@@ -103,7 +103,7 @@ Screen Recording sounds worse than it is. Previews stay in memory, nothing is wr
 <summary>macOS asks for the permissions again after every rebuild?</summary>
 <br>
 
-The build isn't signed with a certificate. If you have one, pass it in: `SIGN="Apple Development" ./build.sh`.
+The build isn't signed with a certificate. If you have one, pass it in: `SIGN="Apple Development" ./build.sh install`.
 </details>
 
 ## About those bugs

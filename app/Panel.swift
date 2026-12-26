@@ -84,12 +84,12 @@ final class Panel {
         h.dragged = { [weak self] p in self?.model.tune?.drag(p) }; h.released = { [weak self] p in self?.model.tune?.up(p) }
     }
     /// The button of the chosen card under a point; those of the others are not drawn and do nothing.
-    private func light(at p: CGPoint) -> End? { let i = spot; guard model.tune == nil, let c = chosen else { return nil }; let f = Array(model.grid.frames.joined()); return f.indices.contains(i) ? End.hit(p, c, in: f[i]) : nil }
-    private var rest: DispatchWorkItem?
+    private func light(at p: CGPoint) -> End? { let i = spot; guard model.tune == nil, let c = chosen else { return nil }; let f = Array(model.grid.frames.joined()); return f.indices.contains(i) && f[i].contains(p) ? End.hit(p, c, in: f[i]) : nil }   // on a very narrow card the buttons reach over its edge: there the neighbour is meant
+    private var rest: DispatchWorkItem?, owed = false        // owed: the time came while a grid was open
     /// A closed grid still holds a screenful of graphics memory. After a pause the window is replaced by a new empty one.
     private func relax() {
         rest?.cancel()
-        let i = DispatchWorkItem { [weak self] in guard let self, !self.open else { return }
+        let i = DispatchWorkItem { [weak self] in guard let self else { return }; guard !self.open else { self.owed = true; return }
             let a = self.window.alphaValue, m = self.window.ignoresMouseEvents
             self.window.contentView = nil; self.window.close(); self.window = Panel.build(self.model); self.window.alphaValue = a; self.window.ignoresMouseEvents = m; self.hear()
             DispatchQueue.main.async { malloc_zone_pressure_relief(nil, 0) } }
@@ -123,9 +123,9 @@ final class Panel {
         case .cancel: close()
         case .tune: tune()
         case .save: save()
-        case .shut: end(quit: false)
-        case .quit: end(quit: true)
-        case .tuck: tuck()
+        case .shut: end(quit: false, key: at)
+        case .quit: end(quit: true, key: at)
+        case .tuck: tuck(key: at)
         }
     }
     private func select(_ i: Int) { guard cards.indices.contains(i), cards[i].id != model.sel else { return }; model.over = nil; withAnimation(move) { model.sel = cards[i].id }; if shown { foresee(0.4) } }
@@ -134,9 +134,10 @@ final class Panel {
     var finish: ([UInt32], pid_t, Bool, @escaping (Bool) -> Void) -> Void = { Windows.shared.end($0, $1, quit: $2, then: $3) }
     private var gone: (at: UInt64, fronts: Set<pid_t?>, sel: UInt32) = (0, [], 0)        // when the grid was closed last, on which card, and who could be in front since then without any act of the user
     /// The card goes at once, macOS and the app work behind it: a quitting app needs up to seconds, and nobody should wait for it. If it refuses (it asks something), the card comes back.
-    private func end(quit: Bool) {
+    private func end(quit: Bool, key: UInt64 = 0) {
         guard open, model.tune == nil else { return }
         guard shown else { reveal(); return }                             // nothing is closed that the user has not seen
+        guard key == 0 || key > drawnAt else { return }                   // nor by a key pressed while the grid was still being drawn
         guard let c = chosen else { return }
         let whole = quit && Windows.quits(c.pid), all = whole ? cards.filter { $0.pid == c.pid } : [c], ids = Set(all.map(\.id)), at = pressed; var next: UInt32 = 0
         // the choice returns to the card that refused only if it still stands where it went by itself: else the next key would hit a window the user has left
@@ -154,12 +155,13 @@ final class Panel {
     }
     var lower: (UInt32, pid_t, @escaping (Bool) -> Void) -> Void = { Windows.shared.tuck($0, $1, then: $2) }
     /// Minimises the chosen window. The choice moves on at once: letting the keys go must not bring the window back. If it refuses, the choice returns.
-    private func tuck() {
+    private var leaving: Set<UInt32> = []                    // asked into the Dock, no answer yet: not to be chosen any more
+    private func tuck(key: UInt64 = 0) {
         guard open, model.tune == nil else { return }
         guard shown else { reveal(); return }                             // nothing happens to a window the user has not seen
-        guard let c = chosen, !c.minimised else { return }
-        let i = index, at = pressed, next = (cards[(i + 1)...] + cards[..<i].reversed()).first { !$0.minimised }
-        lower(c.id, c.pid) { [weak self] ok in
+        guard key == 0 || key > drawnAt, let c = chosen, !c.minimised, !leaving.contains(c.id) else { return }
+        let i = index, at = pressed, next = (cards[(i + 1)...] + cards[..<i].reversed()).first { !$0.minimised && !leaving.contains($0.id) }; leaving.insert(c.id)
+        lower(c.id, c.pid) { [weak self] ok in self?.leaving.remove(c.id)
             if ok { c.minimised = true } else if let self, self.open, self.pressed == at, self.model.sel == next?.id, let j = self.cards.firstIndex(where: { $0 === c }) { self.select(j) } }
         mouse = NSEvent.mouseLocation
         if let next, let j = cards.firstIndex(where: { $0 === next }) { select(j) } else { Keys.shared.empty(pressed); close() }   // nothing else is left to go to
@@ -195,6 +197,7 @@ final class Panel {
         if front == getpid(), let b = self.back { front = b.processIdentifier }            // we came forward for the time of the grid only (`Delegate.calm`)
         // our own window was in front and is closed now: macOS may still count us, but the user sees the window under it
         if front == getpid(), !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }) { front = raw.first { $0.shown && $0.layer == 0 && $0.pid != getpid() }?.pid }
+        if !back, let over = w.stuck(raw, same: app) { w.touch(over); Trace.note("  not come yet, still under #\(over)") }
         let found = w.list(only: app ? front : nil, from: raw)
         guard !found.isEmpty else { Keys.shared.drop(at); return }
         let list = found.map(Card.init)
@@ -248,7 +251,7 @@ final class Panel {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in guard let self, self.open, self.pressed == at else { return }; self.tune() }; return }
         }
         prepare(); Keys.shared.tuning = true; Sys.cursorFromBehind()
-        let t = ahead?.tune ?? Tuning(cards, screen: screen.frame.size); t.keep(cards); let g = t.grid(cards)
+        let t = ahead?.tune ?? Tuning(cards, screen: screen.frame.size); t.keep(cards, rows: max(1, model.grid.rows.count)); let g = t.grid(cards)
         t.moved = { [weak self] in self?.lay() }; t.flipped = { [weak self] in self?.refill() }; t.end = { [weak self] yes in yes ? self?.save() : self?.close() }
         let from = model.grid.box, moves = shown && !Tuning.calm
         still { model.grid = g; model.tune = t }; enter(t, from: moves ? from : nil, to: g.box); reveal()
@@ -307,7 +310,7 @@ final class Panel {
         t.keep(cards); if cards.isEmpty { model.grid = Rows() } else { model.grid = t.grid(cards); shoot() }   // not `lay`: other cards may stand in the same places
     }
     private func save() { guard model.tune != nil else { return }; Prefs.shared.save(); saved = true; close() }
-    private var saved = false
+    private var saved = false, tuned = false
     var restored: () -> Void = {}                                                    // unsaved values may be in use already: every app that starts or quits makes the keys read them
     /// Everything but showing: rows, pictures of the last time, layout.
     private func prepare() {
@@ -326,7 +329,7 @@ final class Panel {
         guard open, !shown else { return }; shown = true
         for t in coming { t.cancel() }; coming = []
         prepare(); reveals += 1; mouse = NSEvent.mouseLocation; shownAt = DispatchTime.now().uptimeNanoseconds
-        window.orderFrontRegardless(); window.contentView?.layoutSubtreeIfNeeded(); model.dim?.come(); light(); CATransaction.flush()
+        window.orderFrontRegardless(); window.contentView?.layoutSubtreeIfNeeded(); model.dim?.come(); light(); CATransaction.flush(); drawnAt = DispatchTime.now().uptimeNanoseconds
         if model.tune == nil { foresee(0.45) }
         shoot()                                              // fresh pictures only for a grid that is seen: a short press costs nothing
         // the hint comes softly after the first frame of the grid, so that it cannot delay it
@@ -337,7 +340,7 @@ final class Panel {
     private func shoot() {
         Windows.shared.shoot(cards.map(\.id), height: Int((model.grid.heights.max() ?? 300) * screen.backingScaleFactor)) { id, i in DispatchQueue.main.async { if self.open, let c = self.cards.first(where: { $0.id == id }) { c.image = i; c.fresh = true } } }
     }
-    private var shownAt: UInt64 = 0
+    private var shownAt: UInt64 = 0, drawnAt: UInt64 = 0
     /// The first frame after the grid was handed to the display: it is on the screen at the target time of this tick.
     @objc private func frame(_ l: CADisplayLink) {
         l.invalidate(); link = nil
@@ -382,16 +385,16 @@ final class Panel {
     /// The app that was in front before we had to come forward ourselves (`Delegate.calm`); it gets the keyboard back.
     var back: NSRunningApplication?
     func close() {
-        Keys.shared.drop(pressed); Panel.pulse(false); kept = false; if let e = elsewhere { NSEvent.removeMonitor(e); elsewhere = nil }; watch?.invalidate(); watch = nil; link?.invalidate(); link = nil
+        Keys.shared.drop(pressed); kept = false; if let e = elsewhere { NSEvent.removeMonitor(e); elsewhere = nil }; watch?.invalidate(); watch = nil; link?.invalidate(); link = nil
         for t in coming { t.cancel() }; coming = []; soon?.cancel()
         if let b = back { back = nil; if NSApp.isActive { b.activate() } }
-        guard open else { return }
+        guard open else { Panel.pulse(false); return }
         if let a = ahead { a.view.removeFromSuperview(); ahead = nil }
-        if let t = model.tune { t.stop(); if !saved { Prefs.shared.now = t.before; restored() }; saved = false; model.tune = nil; pieces?.removeFromSuperview(); pieces = nil; window.contentView?.layer?.removeAnimation(forKey: "enter"); NSCursor.arrow.set() }
-        let seen = shown; gone = (DispatchTime.now().uptimeNanoseconds, [NSWorkspace.shared.frontmostApplication?.processIdentifier], model.sel); open = false; shown = false; vanish(seen); model.dim?.go(); CATransaction.flush()                         // off the screen before the next window is asked to the front
+        if let t = model.tune { t.stop(); if !saved { Prefs.shared.now = t.before; restored() }; saved = false; model.tune = nil; tuned = true; pieces?.removeFromSuperview(); pieces = nil; window.contentView?.layer?.removeAnimation(forKey: "enter"); NSCursor.arrow.set() }
+        let seen = shown; gone = (DispatchTime.now().uptimeNanoseconds, [NSWorkspace.shared.frontmostApplication?.processIdentifier], model.sel); open = false; shown = false; vanish(seen); Panel.pulse(false); model.dim?.go(); CATransaction.flush()                         // off the screen before the next window is asked to the front
         Windows.shared.store(cards.compactMap { c in c.fresh ? c.image.map { (c.id, $0) } : nil })   // old ones are in the store already: pressing them again only spoils them
-        for c in cards { c.image = nil }; cards = []; dealt = []; model.grid = Rows(); model.over = nil; model.moves = false; model.near = false; model.foot = .zero                                                // large pictures leave the memory at once
-        if seen { relax() }                                                                                               // an unseen grid holds nothing on the graphics side
+        for c in cards { c.image = nil }; cards = []; dealt = []; leaving = []; model.grid = Rows(); model.over = nil; model.moves = false; model.near = false; model.foot = .zero; if tuned { tuned = false; Shade.clear() }                                                // large pictures leave the memory at once
+        if seen || owed { owed = false; relax() }                                                                                               // an unseen grid holds nothing on the graphics side
     }
 }
 
@@ -400,8 +403,9 @@ enum Trace {
     private static var lines: [String] = []; private static let q = DispatchQueue(label: "trace"); private static var writing = false
     static let path = NSTemporaryDirectory() + "glasshopper-log.txt"
     static func name(_ p: pid_t) -> String { NSRunningApplication(processIdentifier: p)?.localizedName ?? "\(p)" }
+    static var on: Bool { !off }
     private static let off = !UserDefaults.standard.bool(forKey: "trace") || CommandLine.arguments.contains { $0 == "--offscreen" || $0 == "--probe" }   // written only for one who asks: `defaults write io.github.des-works-dev.glasshopper trace -bool YES`; a check must not write over the log of the running app
-    static func note(_ s: String) { guard !off else { return }; let t = Date(); q.async { lines.append(t.formatted(.dateTime.hour().minute().second().secondFraction(.fractional(3))) + " " + s); if lines.count > 300 { lines.removeFirst(50) }; 
+    static func note(_ text: @autoclosure () -> String) { guard !off else { return }; let t = Date(), s = text(); q.async { lines.append(t.formatted(.dateTime.hour().minute().second().secondFraction(.fractional(3))) + " " + s); if lines.count > 300 { lines.removeFirst(50) }; 
         guard !writing else { return }; writing = true                // one write for everything said within a second
         q.asyncAfter(deadline: .now() + 1) { writing = false; try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8) } } }
 }

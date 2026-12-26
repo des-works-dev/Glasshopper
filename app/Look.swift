@@ -42,7 +42,7 @@ struct Rows {
         tall = screen.height; guard !cards.isEmpty else { return }
         let gap = Size.gap + 2 * Size.pad, chrome = Size.head + Size.pad, v = Size.gap, big = CGFloat(Prefs.shared.now.look.size), ideal = 262 * big
         let maxWidth = min((screen.width - 156) * big, screen.width - 60), maxHeight = min((screen.height - 157) * big, screen.height - 152, room)      // 152: the button at the lower edge of the screen fits under it
-        var best: CGFloat = 0, scale: [CGFloat] = []
+        var best: CGFloat = 0, miss: CGFloat = 0, scale: [CGFloat] = []
         let most = max(1, min(6, cards.count))
         for n in count.map({ min($0, most)...min($0, most) }) ?? 1...most {
             let out = Rows.split(cards, n)
@@ -56,7 +56,9 @@ struct Rows {
                 let width = (maxHeight - extra + sums.reduce(0) { $0 + $1.gaps / $1.ratio }) / sums.reduce(0) { $0 + 1 / $1.ratio }
                 h = few ? h.map { max(40, $0 * k) } : sums.map { max(40, (width - $0.gaps) / $0.ratio) }
             }
-            if h.min()! > best * 1.1 { best = h.min()!; rows = out; scale = h }   // the windows as large as they fit; one more row only if it makes the smallest a tenth larger
+            // heights stop at 40, so with many windows a layout may leave the screen: by how much. One that fits is always better than one that does not
+            let wide = zip(out, h).map { r, x in x * r.reduce(0) { $0 + $1.ratio } + gap * CGFloat(r.count - 1) }.max()!, beyond = max(wide - screen.width + 60, h.reduce(0, +) + extra - screen.height + 152), over = beyond < 1 ? 0 : beyond
+            if rows.isEmpty || (over == 0 && miss == 0 ? h.min()! > best * 1.1 : over < miss) { best = h.min()!; miss = over; rows = out; scale = h }   // the windows as large as they fit; one more row only if it makes the smallest a tenth larger
             if few { break }
         }
         let low = scale.min() ?? 40
@@ -273,6 +275,8 @@ struct Shade: NSViewRepresentable {
     static let room: CGFloat = 60, blur: CGFloat = 18, down: CGFloat = 8
     private struct Kind: Hashable { let w, h, corner: CGFloat, round: Bool }
     private static var made: [Kind: CGImage] = [:]
+    /// After the settings: every corner tried there has left pictures of a megabyte each.
+    static func clear() { made = [:] }
     /// Only the corners are drawn, the straight parts between them are stretched. Sizes go by 4 points, so that a card on its way does not ask for a new picture in every frame.
     static func picture(_ size: CGSize, _ corner: CGFloat, _ style: RoundedCornerStyle) -> (CGImage, CGRect)? {
         let most: CGFloat = 4 * ((40 + corner * 1.6) / 2).rounded(.up), step = { (v: CGFloat) in max(4, min(most, (v / 4).rounded(.down) * 4)) }, w = step(size.width), h = step(size.height), k = Kind(w: w, h: h, corner: corner, round: style == .circular)
