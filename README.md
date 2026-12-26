@@ -28,7 +28,7 @@ https://github.com/user-attachments/assets/90298f4f-3a97-426f-b758-16a89eda6a26
 <p>
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/settings.webp">
-  <img src="images/film.webp" alt="The settings under the open grid. The pointer drags one slider after another, and the windows above change at once: brighter, square, round, black, clear, small, large.">
+  <img src="images/film.gif" alt="The settings under the open grid. The pointer drags one slider after another, and the windows above change at once: square, round, black, clear, small, large.">
 </picture>
 </p>
 
