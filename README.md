@@ -9,7 +9,7 @@
 
 ## Why
 
-I can't stand how macOS switches windows. It doesn't. It switches *apps*. You have five Safari windows open, you press ⌘Tab, and you get one Safari icon. Good luck.
+macOS gives you three ways to switch windows, and I can't stand any of them. ⌘Tab switches *apps*: five Safari windows, one icon. ⌘\` flips through one app's windows blind. Mission Control dumps everything on the table and leaves you to dig.
 
 So I lived on other people's switchers for a long time. They did the job, but every one I tried was ugly, and every one was buggy.
 
