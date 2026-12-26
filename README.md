@@ -2,11 +2,11 @@
   <img src="app/icon/large.png" width="144" height="144" alt="">
   <h1>Glasshopper</h1>
   <p><b>The ⌘Tab your Mac deserves</b></p>
-  <p>A window switcher made of glass. It shows every window, not just every app.</p>
+  <p>A window switcher made of glass. It shows windows, not apps.</p>
   <p><sub>macOS 26+ &nbsp;·&nbsp; Free &nbsp;·&nbsp; Open source &nbsp;·&nbsp; 100% natural bugs</sub></p>
 </div>
 
-![Seven windows in two rows, each on its own piece of clear glass, with the northern lights behind them. The second one has a green outline and three buttons.](images/grid.webp)
+![Seven windows in two rows, each on its own piece of clear glass, with the northern lights behind them. The second one has a green outline and three buttons, two others have a small icon.](images/grid.webp)
 
 ## Why
 
@@ -20,13 +20,13 @@ In the end I vibe-coded my own. Does it have bugs? Of course it does. But now th
 
 **Tap ⌘Tab** to flip between your last two windows. The grid stays out of it, so nothing flashes on every switch.
 
-**Hold ⌘Tab** and the grid opens: every window you have, with a preview, most recent first, minimized ones and other desktops included.
+**Hold ⌘Tab** and the grid opens: every window you have, with a preview, most recent first. Minimized windows and windows on other desktops are there too, each with its own small icon.
 
-A hold starts at 0.1 seconds. The settings take it anywhere from 0 to 0.3.
+The grid opens after 0.1 seconds. You can set that anywhere from 0 to 0.3.
 
 https://github.com/user-attachments/assets/fbaae524-8822-4075-bb29-5515b1386161
 
-## Don't like how it looks? Drag it
+## Don't like how it looks? Change it
 
 <p>
 <picture>
@@ -37,23 +37,21 @@ https://github.com/user-attachments/assets/fbaae524-8822-4075-bb29-5515b1386161
 
 The part I'm proud of. Press **S** while the grid is open and the settings slide in right under it. No separate preferences window: your own windows are the preview.
 
-Corners, spacing, padding, text size, blur, tint, background dimming. You can also hide minimized windows or other desktops, and remap both shortcuts. Got carried away? **Esc** puts everything back.
+Drag a slider and see it right away: corners, spacing, window size, text, blur, tint. You can also hide minimized windows or other desktops, and remap both shortcuts. Got carried away? **Esc** puts everything back.
 
 ![The same two windows in three looks: clear glass with a green outline, tight black cards with a blue one, and wide frosted glass with a pink one.](images/looks.webp)
-
-<p align="center"><sub>Same app, three moods.</sub></p>
 
 ## Five Safari windows? ⌥Tab
 
 ![Three Safari windows side by side in the grid, the northern lights behind them.](images/app-windows.webp)
 
-Same grid, only the app you're in.
+The same grid, but only for the app you're in.
 
 ## Clean up while you're here
 
 ![Three cards, each with the pointer on another button: Quit, Close, Minimize.](images/buttons.webp)
 
-Found a window you forgot about last Tuesday? Close it from the grid. If the app objects over unsaved work, the window comes back.
+Found a window you forgot about last Tuesday? Close it from the grid. If it has unsaved work, the app asks first, and the window stays.
 
 | Key | What it does |
 |:--|:--|
@@ -63,7 +61,7 @@ Found a window you forgot about last Tuesday? Close it from the grid. If the app
 | <kbd>D</kbd> | minimize it |
 | <kbd>Q</kbd> | quit the whole app (Finder only closes its window) |
 | <kbd>S</kbd> | settings |
-| <kbd>Esc</kbd> | never mind |
+| <kbd>Esc</kbd> | close without switching |
 
 ## It lives in the menu bar
 
@@ -99,6 +97,8 @@ Glasshopper lands in Applications and opens by itself. The folder in Downloads c
 
 Screen Recording sounds worse than it is. Previews stay in memory, nothing is written to disk, and there is no network code at all. Don't take my word for it, the source is right here.
 
+**Updating?** Delete the old Glasshopper folder in Downloads if it's still there, then repeat step 2. macOS will ask for both permissions again.
+
 <details>
 <summary>macOS asks for the permissions again after every rebuild?</summary>
 <br>
@@ -110,10 +110,10 @@ The build isn't signed with a certificate. If you have one, pass it in: `SIGN="A
 
 Tested on exactly one Mac, with one display and no Stage Manager. Your setup is different, so you'll probably find something new. [Open an issue](../../issues) and mention your macOS version.
 
-Not bugs, or at least not mine:
+Good to know:
 
 - **Password fields.** While one is focused, macOS shares the keyboard with nobody, so you get the stock ⌘Tab.
-- **Another switcher.** If AltTab is running, Glasshopper leaves ⌘Tab to it and takes ⌃⌥Tab. It still claims ⌥Tab, so if both want it, remap one.
+- **Another switcher.** If AltTab is running, Glasshopper leaves ⌘Tab to it and uses ⌃⌥Tab instead. If both want ⌥Tab, change it in one of them.
 - **W and D on another desktop.** macOS doesn't expose a window's buttons until you've visited its desktop, so the card comes right back. Q works.
 - **Always dark.** The outline follows your accent color.
 - **Quit it** and ⌘Tab goes back to macOS. Nothing to clean up.
