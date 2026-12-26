@@ -21,6 +21,8 @@ In the end I vibe-coded my own. Does it have bugs? Of course it does. But now th
 
 **Hold ⌘Tab** and you see everything you have open: real pictures of real windows, the latest first, with the minimized ones and those on other desktops. Let go on the one you want. That's the whole manual.
 
+**The pause is on purpose.** The grid waits a tenth of a second, so a quick tap never flashes it in your face. Too slow for you? Too fast? **Hold to Show** in the settings goes from 0 to 0.3 seconds.
+
 https://github.com/user-attachments/assets/90298f4f-3a97-426f-b758-16a89eda6a26
 
 ## Don't like how it looks? Drag it
