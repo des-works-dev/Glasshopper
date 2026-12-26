@@ -10,11 +10,15 @@
 
 ## Why
 
-macOS gives you three ways to switch windows, and I can't stand any of them. ⌘Tab switches *apps*: five Safari windows, one icon. ⌘\` flips through one app's windows blind. Mission Control dumps everything on the table and leaves you to dig.
+macOS has plenty of ways to switch windows, and I can't stand any of them.
 
-So I lived on other people's switchers for a long time. They did the job, but every one I tried was ugly, and every one was buggy.
+⌘Tab switches *apps*: five Safari windows, one icon. ⌘\` walks through an app's windows in a circle, blind. Ten windows? Good luck. Mission Control slowly throws everything across the screen, then sends you looking for your window with the cursor. App Exposé is tidier, but just as slow.
 
-In the end I vibe-coded my own. Does it have bugs? Of course it does. But now they are my bugs, and they sit behind very nice glass.
+I press ⌘Tab thousands of times a day. I just want it to show my windows. All of them, the latest first. And ⌥Tab, when I only need the app I'm in.
+
+For a long time I lived on other people's switchers. They worked, but there was always something: ugly, buggy, or both.
+
+So I gave up and made my own. Does it have bugs? Of course it does. But now they are my bugs, and they sit behind very nice glass.
 
 ## How it works
 
