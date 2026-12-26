@@ -19,14 +19,17 @@ final class Windows {
     private func apps(_ kind: NSApplication.ActivationPolicy = .regular) -> [NSRunningApplication] { NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == kind && $0.processIdentifier != getpid() } }
     private var odd: Set<UInt32> = [], off: Set<UInt32> = []   // under `lock`; the app has answered and these are still unknown, or known and off the screen: no need to wait for them again
 
+    /// Apps that name their windows but refuse every question about them (under `lock`). macOS makes all apps do so while it believes the screen is locked, and after a crash of its
+    /// window server that belief can outlast the lock: seen 2026-12-26, no window came forward any more. Locking and unlocking the screen ends it.
+    var refusing: Set<pid_t> = []
     /// False: the app did not answer.
     @discardableResult func read(_ pid: pid_t) -> Bool {
         let app = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app, 0.4)
         var v: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &v) == .success, let list = v as? [AXUIElement] else { return false }
-        var out: [UInt32: Known] = [:]
+        var out: [UInt32: Known] = [:], named = 0
         for e in list {
-            guard let id = Sys.windowID(e) else { continue }
+            guard let id = Sys.windowID(e) else { continue }; named += 1
             var a: CFArray?
             let code = AXUIElementCopyMultipleAttributeValues(e, [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXMinimizedAttribute] as CFArray, [], &a)
             let x = a as? [Any] ?? []
@@ -35,7 +38,8 @@ final class Windows {
             let service = [kAXFloatingWindowSubrole, kAXSystemFloatingWindowSubrole, kAXSystemDialogSubrole].contains(s(1))
             out[id] = Known(pid: pid, element: e, title: s(2), minimised: x.count > 3 && x[3] as? Bool == true, real: s(0) == kAXWindowRole && !service, standard: s(0) == kAXWindowRole && s(1) == kAXStandardWindowSubrole)
         }
-        lock.lock(); for (id, k) in out { known[id] = k }; let missing = known.filter { $0.value.pid == pid && out[$0.key] == nil }; lock.unlock()
+        lock.lock(); if named == 0, !list.isEmpty { refusing.insert(pid) } else { refusing.remove(pid) }
+        for (id, k) in out { known[id] = k }; let missing = known.filter { $0.value.pid == pid && out[$0.key] == nil }; lock.unlock()
         // Missing from the answer are windows on other desktops, which stay, and closed ones their app keeps for later: only of those Accessibility says that they are no more
         // (tried 2026-12-25; macOS itself still lists them, and a hidden app showed them as cards).
         if !missing.isEmpty { work.async { for (id, k) in missing { var v: CFTypeRef?; AXUIElementSetMessagingTimeout(k.element, 0.4)
@@ -226,6 +230,28 @@ final class Windows {
     var moving: Bool { lock.lock(); defer { lock.unlock() }; return busy > 0 || DispatchTime.now().uptimeNanoseconds - settled < 150_000_000 }
     private var turn = 0                                     // under `lock`: a newer switch cancels the checks of an older one
 
+    /// Whether to bring the whole app besides asking the window: at once if it refuses, else when the window has not obeyed for a third of a second and another app still lies on top.
+    /// Never for another desktop: the way there takes longer by itself.
+    static func whole(tries: Int, refuses: Bool, far: Bool, ours: Bool) -> Bool { !ours && (refuses || !far && tries >= 6) }
+
+    /// The lines of the app's own menu that may open this window. The menus still answer when the windows refuse (seen 2026-12-26), and macOS itself marks such lines, in every language.
+    /// None: the app has only this window, so that bringing the app is enough. Several: windows of the same title; `go` tries them in turn and looks which one came.
+    func doors(_ id: UInt32, _ pid: pid_t) -> [AXUIElement] {
+        func plain(_ t: String) -> String { String(t.unicodeScalars.filter(CharacterSet.alphanumerics.contains)) }   // the menu drops invisible signs and spaces
+        let own = Sys.windows().filter { $0.pid == pid && $0.layer == 0 && $0.shown }, want = plain(own.first { $0.id == id }?.name ?? "")
+        guard own.count > 1, !want.isEmpty else { return [] }
+        func ask(_ e: AXUIElement, _ k: String) -> CFTypeRef? { var v: CFTypeRef?; AXUIElementCopyAttributeValue(e, k as CFString, &v); return v }
+        func kids(_ e: AXUIElement) -> [AXUIElement] { ask(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        let app = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app, 0.25)
+        guard let bar = ask(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return [] }
+        for menu in kids(bar as! AXUIElement).reversed() {      // the menu with the windows is one of the last
+            let all = kids(menu).flatMap(kids).filter { ask($0, kAXIdentifierAttribute) as? String == "makeKeyAndOrderFront:" }.map { ($0, plain(ask($0, kAXTitleAttribute) as? String ?? "")) }
+            if all.isEmpty { continue }
+            let same = all.filter { $0.1 == want }; return (same.isEmpty ? all.filter { $0.1.hasPrefix(want) } : same).map(\.0)   // Mail adds the number of messages to the title there
+        }
+        return []
+    }
+
     func go(_ id: UInt32, _ pid: pid_t) {
         touch(id); target = pid
         lock.lock(); turn += 1; busy += 1; let my = turn; lock.unlock(); let began = DispatchTime.now().uptimeNanoseconds
@@ -254,15 +280,19 @@ final class Windows {
             // The app comes to the front at once, but its window obeys only when the app is there and our grid is gone (seen in the system log, 2026-12-25).
             // So the request is repeated until the window is on top. Accessibility may hang with a busy app: it never holds up the rest.
             let end = Date() + (slow ? 2 : 1.4), step = far ? 0.25 : 0.05
-            var tries = 0, there = false; let one = NSLock(); var raising = false   // one request to the window at a time: a busy app does not collect a queue of them
+            func refuses() -> Bool { lock.lock(); defer { lock.unlock() }; return refusing.contains(pid) }
+            var tries = 0, there = false, all = false, lines: [AXUIElement]?, pressed = 0; let one = NSLock(); var raising = false   // one request to the window at a time: a busy app does not collect a queue of them
             while current(), Date() < end {
                 Sys.front(pid, id); tries += 1
+                if Windows.whole(tries: tries, refuses: refuses(), far: far, ours: Sys.front()?.pid == pid) { Sys.whole(pid); all = true }
                 one.lock(); let free = !raising; raising = true; one.unlock()
-                if free { work.async { if element() == nil { self.read(pid) }; if current(), let e = element() { raise(e) }; one.lock(); raising = false; one.unlock() } }
+                if free { work.async { if element() == nil { self.read(pid) }; if current() { if let e = element() { raise(e) } else if refuses() {
+                    if lines == nil { lines = self.doors(id, pid) }
+                    if let l = lines, !l.isEmpty, current(), Sys.top() != id { AXUIElementPerformAction(l[pressed % l.count], kAXPressAction as CFString); pressed += 1; _ = arrived(0.08) } } }; one.lock(); raising = false; one.unlock() } }
                 if arrived(step) || Date() > end - (slow ? 1.4 : 1) && under() { there = true; break }
             }
             guard current() else { return }
-            Trace.note("  #\(id) on top \(Sys.top() == id), there \(there), tries \(tries)")
+            Trace.note("  #\(id) on top \(Sys.top() == id), there \(there), tries \(tries)\(all ? ", whole app" : "")\(pressed > 0 ? ", menu \(pressed)" : "")")
             if !there { app?.activate(); return }
             guard far else { return }
             for pause in [60_000, 120_000, 200_000] as [UInt32] {       // during the change of desktops the keyboard can be left behind

@@ -5,7 +5,7 @@ import Carbon.HIToolbox
 import SwiftUI
 
 enum Entry: Equatable { case all, own, icon, button, tune, allow, quit
-    var name: String { switch self { case .all: "All Windows"; case .own: "App Windows"; case .icon: "Menu Bar Icon"; case .button: "Settings Hint"; case .tune: "Settings"; case .allow: "Allow Access…"; case .quit: "Quit Glasshopper" } }
+    var name: String { switch self { case .all: "All Windows"; case .own: "App Windows"; case .icon: "Menu Bar Icon"; case .button: "Show Hint"; case .tune: "Settings"; case .allow: "Allow Access…"; case .quit: "Quit Glasshopper" } }
 }
 
 /// The signs to choose from for the menu bar: the grasshopper is ours, the others are SF Symbols, fitted by eye to one weight. The icon of the app file is part of its signature and stays.
@@ -114,8 +114,7 @@ struct MenuFace: View {
     private var hint: some View {
         HStack(spacing: Kit.near) {
             Small(on: Prefs.shared.button)
-            Text(state.all.holds.joined() + Combo.label(Letters.now.tune) + " Hint").font(Kit.font(MenuFace.type, Kit.strong)).lineLimit(1).minimumScaleFactor(0.7)   // three keys may be held
-            Spacer(minLength: 0)
+            Text(Entry.button.name).font(Kit.font(MenuFace.type, Kit.strong)).lineLimit(1).fixedSize().frame(maxWidth: .infinity, alignment: .leading)   // no shortcut in it: the hint is in both grids, and both shortcuts can be changed
             Toggle("", isOn: .constant(Prefs.shared.button)).labelsHidden().toggleStyle(.switch).controlSize(.small).allowsHitTesting(false).animation(Kit.quick(), value: Prefs.shared.button)
         }.padding(.horizontal, MenuFace.free)     // as far from the left as from above and below
     }

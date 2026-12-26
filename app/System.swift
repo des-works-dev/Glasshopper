@@ -29,6 +29,9 @@ enum Sys {
         b[8] = 1; _ = slPost(&p, &b); b[8] = 2; _ = slPost(&p, &b)
     }
 
+    /// Brings the whole app with all its windows, as a click in the Dock does. It needs no Accessibility; the window used last there comes first.
+    static func whole(_ pid: pid_t) { guard let psnOf, let slFront else { return }; var p = PSN(); if psnOf(pid, &p) == 0 { _ = slFront(&p, 0, 0x100) } }
+
     private static let property = sym("CGSSetConnectionProperty", (@convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32).self)
     /// Lets the hand appear over a slider although another app is in front; without the call the pointer stays an arrow.
     static func cursorFromBehind() { _ = property?(connection, connection, "SetsCursorInBackground" as CFString, kCFBooleanTrue) }

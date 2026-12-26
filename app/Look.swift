@@ -10,8 +10,8 @@ var move: Animation { .spring(response: 0.26, dampingFraction: 0.88).speed(1 / P
     let pid: pid_t, app: String, title: String, size: CGSize, icon: CGImage?, quits: Bool, away: Bool             // away: on another desktop; quits: the app can be quit from the grid, the Finder cannot
     var minimised: Bool
     var image: IOSurface?
-    /// The one sign at the right end of the head: on another desktop. A minimised window has none, on the chosen card it has no yellow button.
-    var sign: String? { away && !minimised ? "rectangle.on.rectangle" : nil }
+    /// The one sign at the right end of the head, only while the card is not chosen: minimised, or on another desktop. The chosen one has its buttons there and nothing else.
+    var sign: String? { minimised ? "dock.rectangle" : away ? "rectangle.on.rectangle" : nil }
     @ObservationIgnored var fresh = false                    // the picture is of this opening, not of the last one
     var ratio: CGFloat { min(max(size.width / max(size.height, 1), 0.7), 2.1) }
     init(id: UInt32, pid: pid_t, app: String, title: String, size: CGSize, minimised: Bool, icon: CGImage?, image: IOSurface? = nil, quits: Bool = true, away: Bool = false) {
@@ -42,7 +42,7 @@ struct Rows {
         tall = screen.height; guard !cards.isEmpty else { return }
         let gap = Size.gap + 2 * Size.pad, chrome = Size.head + Size.pad, v = Size.gap, big = CGFloat(Prefs.shared.now.look.size), ideal = 262 * big
         let maxWidth = min((screen.width - 156) * big, screen.width - 60), maxHeight = min((screen.height - 157) * big, screen.height - 152, room)      // 152: the button at the lower edge of the screen fits under it
-        var best = CGFloat.infinity, scale: [CGFloat] = []
+        var best: CGFloat = 0, scale: [CGFloat] = []
         let most = max(1, min(6, cards.count))
         for n in count.map({ min($0, most)...min($0, most) }) ?? 1...most {
             let out = Rows.split(cards, n)
@@ -50,15 +50,13 @@ struct Rows {
             let cap = ideal * 1.25, few = h.min()! > cap
             if few { h = h.map { _ in cap } }                                 // few windows: the grid hugs them instead
             let extra = CGFloat(n) * chrome + CGFloat(n - 1) * v, total = h.reduce(0, +) + extra
-            var k: CGFloat = 1
             if total > maxHeight {                                            // too tall: one narrower width for all rows, so that they still end together
-                k = (maxHeight - extra) / h.reduce(0, +)
+                let k = (maxHeight - extra) / h.reduce(0, +)
                 let sums = out.map { r in (gaps: gap * CGFloat(r.count - 1), ratio: r.reduce(0) { $0 + $1.ratio }) }
                 let width = (maxHeight - extra + sums.reduce(0) { $0 + $1.gaps / $1.ratio }) / sums.reduce(0) { $0 + 1 / $1.ratio }
                 h = few ? h.map { max(40, $0 * k) } : sums.map { max(40, (width - $0.gaps) / $0.ratio) }
             }
-            let cost = h.reduce(0) { $0 + abs($1 - ideal) } / CGFloat(n) + (k < 1 ? 60 * (1 - k) : 0)
-            if cost < best { best = cost; rows = out; scale = h }
+            if h.min()! > best * 1.1 { best = h.min()!; rows = out; scale = h }   // the windows as large as they fit; one more row only if it makes the smallest a tenth larger
             if few { break }
         }
         let low = scale.min() ?? 40
@@ -111,7 +109,7 @@ struct Rows {
 
 /// Icon, app, window. macOS icons carry an empty margin of a tenth; it is taken back so that the visible edge aligns.
 struct Name: View {
-    let card: Card, width: CGFloat; var say: String?         // say: instead of the names, what the button under the pointer does
+    let card: Card, width: CGFloat; var on = false; private var sign: String? { on ? nil : card.sign }; var say: String?         // say: instead of the names, what the button under the pointer does
     private var icon: CGFloat { Size.icon / 0.804 }; private var font: CGFloat { Size.text }
     /// Any weight on the axis of the system font (its regular is 400, medium 510, semibold 590).
     static func weight(_ w: Int, _ size: CGFloat) -> NSFont { let f = NSFont.systemFont(ofSize: size, weight: w > 500 ? .semibold : .regular); return NSFont(descriptor: f.fontDescriptor.addingAttributes([.variation: [0x77676874: w]]), size: size) ?? f }
@@ -126,7 +124,7 @@ struct Name: View {
     private var titled: Bool {
         guard !card.title.isEmpty, card.title != card.app else { return false }
         let name = (card.app + ":" as NSString).size(withAttributes: [.font: Name.fonts.bold]).width
-        return width - Size.icon - font * 0.58 - Name.fonts.space - name - (card.sign != nil ? font * 2.1 : 0) > 34
+        return width - Size.icon - font * 0.58 - Name.fonts.space - name - (sign != nil ? font * 2.1 : 0) > 34
     }
     var body: some View {
         HStack(spacing: 0) {
@@ -134,7 +132,7 @@ struct Name: View {
             if let say { Text(say).font(Font(Name.fonts.bold as CTFont)).padding(.leading, font * 0.58) } else {
             Text(card.app + (titled ? ":" : "")).font(Font(Name.fonts.bold as CTFont)).truncationMode(.tail).padding(.leading, font * 0.58).layoutPriority(1)
             if titled { Text(card.title).font(Font(Name.fonts.plain as CTFont)).truncationMode(.tail).opacity(Kit.second).padding(.leading, Name.fonts.space) }
-            if let sign = card.sign { Spacer(minLength: 0); Image(systemName: sign).font(.system(size: font + 1, weight: Kit.sign)).opacity(Kit.second).padding(.leading, font * 0.6) }
+            if let sign { Spacer(minLength: 0); Image(systemName: sign).font(.system(size: font + 1, weight: Kit.sign)).opacity(Kit.second).padding(.leading, font * 0.6) }
             }
         }.lineLimit(1)
     }
@@ -242,7 +240,7 @@ struct Tile: View {
     var body: some View {
         VStack(spacing: 0) {
             let room = ends ? End.room(card) : 0
-            Name(card: card, width: width - 2 * (Size.air - Size.pad) - room, say: ends ? over?.label(marks) : nil).padding(.trailing, room).padding(.horizontal, Size.air - Size.pad).frame(width: width, height: Size.head, alignment: .leading)
+            Name(card: card, width: width - 2 * (Size.air - Size.pad) - room, on: on, say: ends ? over?.label(marks) : nil).padding(.trailing, room).padding(.horizontal, Size.air - Size.pad).frame(width: width, height: Size.head, alignment: .leading)
                 .foregroundStyle(Color.white)
                 .overlay(alignment: .trailing) { if ends { Lights(card: card, over: over).padding(.trailing, End.side - Size.pad) } }
             Pane(card: card, width: width, height: height)

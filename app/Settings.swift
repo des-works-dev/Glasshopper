@@ -46,7 +46,7 @@ struct Combo: Equatable {
 /// Everything the user can change, as one value: it is kept at the opening of the settings and put back by "Cancel".
 struct Choice: Equatable {
     struct Look: Equatable {
-        var pads = 1.0, gap = Double(Kit.air), round = Double(Kit.corner), size = 1.0, text = 15.0, blur = 6.0, tint = 0.35, dim = 0.4, fog = 0.0   // the accepted look
+        var pads = 1.0, gap = Double(Kit.air), round = 12.0, size = 1.0, text = 14.0, blur = 6.0, tint = 0.2, dim = 0.4, fog = 0.0
     }
     var all = Combo(mods: .maskCommand), own = Combo(mods: .maskAlternate), delay = Panel.patience, look = Look()
     var small = true, far = true                             // minimised windows and those of hidden apps; windows on other desktops
@@ -82,7 +82,7 @@ struct Choice: Equatable {
 struct Dial {
     let key: String, name: String, path: WritableKeyPath<Choice, Double>, range: ClosedRange<Double>, step: Double, show: (Double) -> String
     var home: Double { Prefs.first[keyPath: path] }
-    // Three scales and no more: sizes in points by 1, shares in percent by 5, time by 10 ms. Spacing and Text Size start in the middle of their scales; Padding and Corners end where the layout would break.
+    // Three scales and no more: sizes in points by 1, shares in percent by 5, time by 10 ms. Spacing starts in the middle of its scale; Padding and Corners end where the layout would break.
     private static func points(_ key: String, _ name: String, _ path: WritableKeyPath<Choice, Double>, _ r: ClosedRange<Double>, one: Double = 1) -> Dial {   // one: what 1 pt is in the stored value
         Dial(key: key, name: name, path: path, range: r.lowerBound * one...r.upperBound * one, step: one, show: { "\(Int(($0 / one).rounded())) pt" }) }
     private static func percent(_ key: String, _ name: String, _ path: WritableKeyPath<Choice, Double>, from: Double = 0, full: Double = 1) -> Dial {           // full: what 100 % is in the stored value
