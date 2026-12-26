@@ -72,7 +72,7 @@ Same glass, five icons to choose from. The grasshopper is the correct choice, bu
 
 ## Install
 
-No prebuilt download yet, so you build it yourself. It takes macOS 26 and about a minute.
+No download yet, so it's built from source, in Terminal. You need macOS 26+, two commands and about a minute.
 
 **1. Get Apple's command line tools**, if you don't have them:
 
