@@ -74,17 +74,38 @@ Same glass, five icons to choose from. The grasshopper is the correct choice, bu
 
 ## Install
 
-There is no ready download yet, so you build it yourself. It is two commands. You need macOS 26 or later and Apple's Command Line Tools with the macOS 26 SDK (`xcode-select --install`). Get the code, open Terminal in its folder and run:
+There is no ready download yet, so your Mac builds the app itself. No experience needed: copy, paste, wait a minute. You need macOS 26 or later.
+
+**1. Open Terminal.** Press <kbd>⌘ Space</kbd>, type `Terminal`, press <kbd>Return</kbd>.
+
+**2. Get Apple's free tools.** Paste this and press <kbd>Return</kbd>:
 
 ```
-./build.sh
-open build/Glasshopper.app
+xcode-select --install
 ```
 
-macOS will ask for two permissions. After the second one, restart the app.
+A window opens: click **Install** and wait until it is done. If Terminal says the tools are already installed, go on.
+
+**3. Download and build Glasshopper.** Paste all of it at once and press <kbd>Return</kbd>:
+
+```
+cd ~/Downloads &&
+git clone https://github.com/des-works-dev/Glasshopper.git &&
+cd Glasshopper &&
+./build.sh &&
+open -R build/Glasshopper.app
+```
+
+It takes about a minute. A few warnings on the way are fine. At the end a Finder window opens with Glasshopper in it.
+
+**4. Drag Glasshopper into Applications** and open it from there.
+
+**5. Allow two things** when macOS asks, then quit Glasshopper from its menu and open it again:
 
 - **Accessibility**, to catch the shortcuts and bring windows forward.
 - **Screen Recording**, to show what is in the windows.
+
+Now hold <kbd>⌘ Tab</kbd>. After that you can delete the Glasshopper folder from Downloads.
 
 I know, "Screen Recording" sounds scary. The pictures stay in the memory of your Mac, the app never writes them to disk, and there is no network code in it at all. You don't have to believe me, the code is right here.
 
