@@ -2,7 +2,7 @@
   <img src="app/icon/large.png" width="144" height="144" alt="">
   <h1>Glasshopper</h1>
   <p><b>⌘Tab for windows, not apps. Made of glass.</b></p>
-  <p><sub>macOS 26+ &nbsp;·&nbsp; Free &nbsp;·&nbsp; Open source &nbsp;·&nbsp; 100% real bugs</sub></p>
+  <p><sub>macOS 26+ &nbsp;·&nbsp; Free &nbsp;·&nbsp; Open source &nbsp;·&nbsp; 100% natural bugs</sub></p>
 </div>
 
 ![Seven windows in two rows, each on its own piece of clear glass over a green desktop. The second one has a blue outline and three buttons.](images/grid.webp)
