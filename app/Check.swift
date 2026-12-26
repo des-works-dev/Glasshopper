@@ -81,6 +81,7 @@ enum Check {
     @MainActor static func offscreen(_ mode: String, _ folder: String?) async {
         app.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
         let p = Panel.shared; p.origin = NSPoint(x: -30000, y: -30000); p.window.ignoresMouseEvents = true
+        var taps = 0; Prefs.tap = { taps += 1 }                // the check drags sliders by itself: the trackpad under the hand of the user must stay still
         let found = Array(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.prefix(8)).map { ($0.localizedName ?? "", Windows.shared.icon($0.processIdentifier)) }, icons = found.isEmpty ? [("App", nil)] : found
         func cards(_ n: Int) -> [Card] { (0..<n).map { i in
             let w = [1728, 1200, 900, 1400, 700][i % 5], h = [1084, 800, 900, 860, 1000][i % 5]
@@ -255,7 +256,7 @@ enum Check {
                     if v != (part == 1 ? dial.range.upperBound : dial.range.lowerBound) || now == last { live = false; notes.append("\(dial.name) \(v)") }; last = now
                     if !t.track(x).insetBy(dx: -0.01, dy: 0).contains(t.knob(x)) { inside = false } }
                 pull(x, to: dial.part(dial.home) + 0.004); if prefs.now[keyPath: dial.path] != dial.home { live = false; notes.append("\(dial.name) did not snap") } }
-            await wait(0.2); rule("every slider changes the look at once", live && prefs.now == Prefs.first, notes.isEmpty ? "10 sliders, both ends and the accepted value" : notes.joined(separator: ", ")); rule("the handle stays on the track", inside, "both ends")
+            await wait(0.2); rule("every slider changes the look at once", live && prefs.now == Prefs.first, notes.isEmpty ? "10 sliders, both ends and the accepted value" : notes.joined(separator: ", ")); rule("the handle stays on the track", inside, "both ends"); rule("the trackpad clicks at the starting value, and stays still in a check", taps >= 10, "counted \(taps)")
             // while paddings and size are dragged: the same rows, the pieces stand, nothing overlaps, nothing leaves the screen
             if folder != nil { for part in [0.0, 1] { for d in Dial.every { prefs.now[keyPath: d.path] = d.value(part) }; t.moved(); await wait(0.4); _ = shot("all-\(Int(part))") }; prefs.now = Prefs.first; t.moved() }
             for n in [11, 22, 2, 1] { p.close(); await begin(n); t = p.model.tune!; let rows = p.model.grid.rows.count, left = t.frame(.all).minX, right = t.frame(.fog).maxX, y = t.frame(.all).minY; var still = true, fits = true, highest = y; places.append(Tuning.Piece.allCases.map(t.frame))

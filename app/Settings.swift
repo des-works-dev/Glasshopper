@@ -55,6 +55,7 @@ struct Choice: Equatable {
 @Observable final class Prefs {
     static let shared = Prefs(CommandLine.arguments.contains("--offscreen") ? nil : .standard)      // a check neither sees nor changes the user's settings
     static let first = Choice()
+    static var tap: () -> Void = { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }   // the trackpad clicks once where a slider passes its starting value; a check only counts
     @ObservationIgnored private let store: UserDefaults?
     @ObservationIgnored var changed: () -> Void = {}
     var now = Choice()                                       // live; written down only by `save`
@@ -216,7 +217,7 @@ struct Dial {
         let was = Prefs.shared.now[keyPath: d.path], new = d.value(g.part + (p.x - g.x) / g.span)
         guard new != was else { return }
         Prefs.shared.now[keyPath: d.path] = new; moved()
-        if new == d.home { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        if new == d.home { Prefs.tap() }
     }
     func up(_ p: CGPoint) {
         guard let h = held else { return }; held = nil; grip = nil
