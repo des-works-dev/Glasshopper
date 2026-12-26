@@ -1,11 +1,12 @@
 <div align="center">
   <img src="app/icon/large.png" width="144" height="144" alt="">
   <h1>Glasshopper</h1>
-  <p><b>⌘Tab for windows, not apps. Made of glass.</b></p>
+  <p><b>The ⌘Tab your Mac deserves</b></p>
+  <p>A window switcher made of glass. It shows every window, not just every app.</p>
   <p><sub>macOS 26+ &nbsp;·&nbsp; Free &nbsp;·&nbsp; Open source &nbsp;·&nbsp; 100% natural bugs</sub></p>
 </div>
 
-![Seven windows in two rows, each on its own piece of clear glass over a green desktop. The second one has a blue outline and three buttons.](images/grid.webp)
+![Seven windows in two rows, each on its own piece of clear glass, with the northern lights behind them. The second one has a green outline and three buttons.](images/grid.webp)
 
 ## Why
 
@@ -23,7 +24,7 @@ In the end I vibe-coded my own. Does it have bugs? Of course it does. But now th
 
 A hold starts at 0.1 seconds. The settings take it anywhere from 0 to 0.3.
 
-https://github.com/user-attachments/assets/90298f4f-3a97-426f-b758-16a89eda6a26
+https://github.com/user-attachments/assets/fbaae524-8822-4075-bb29-5515b1386161
 
 ## Don't like how it looks? Drag it
 
@@ -38,13 +39,13 @@ The part I'm proud of. Press **S** while the grid is open and the settings slide
 
 Corners, spacing, padding, text size, blur, tint, background dimming. You can also hide minimized windows or other desktops, and remap both shortcuts. Got carried away? **Esc** puts everything back.
 
-![The same two windows in three looks: clear glass with round corners, tight black cards with small text, and frosted glass with wide margins.](images/looks.webp)
+![The same two windows in three looks: clear glass with a green outline, tight black cards with a blue one, and wide frosted glass with a pink one.](images/looks.webp)
 
 <p align="center"><sub>Same app, three moods.</sub></p>
 
 ## Five Safari windows? ⌥Tab
 
-![Three Safari windows side by side in the grid.](images/app-windows.webp)
+![Three Safari windows side by side in the grid, the northern lights behind them.](images/app-windows.webp)
 
 Same grid, only the app you're in.
 

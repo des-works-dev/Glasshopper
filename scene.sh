@@ -14,7 +14,7 @@ place() { local s=Glasshopper i out= big=0; H=$(tput lines) W=$(tput cols) middl
   left=$(( (middle - wide) / 2 )) top=$(( (H - 10 - big) / 2 )); (( top < 1 )) && top=1; (( left < 0 )) && left=0
   for (( i = 1; i <= $#s; i++ )); do mix $(( (i - 1) / 10.0 )) 70 188 96 206 240 92; out+=$'\e[38;2;'"$R;$V;${L}m$s[i]"; done
   if (( big )); then for i in 3 4; do printf '\e[%d;1H\e#%d\e[%dG%s' $(( top + i - 3 )) $i $(( (W / 2 - 11) / 2 + 1 )) $B$out$N; done; top=$(( top + 1 )); else mid 0 $s $B$out; fi
-  mid 1 "⌘ Tab for windows, not apps" "$D⌘ Tab for windows, not apps"; said=; }
+  mid 1 "The ⌘ Tab your Mac deserves" "${D}The ⌘ Tab your Mac deserves"; said=; }
 # bar X WIDTH FULL LIGHT: the colours of one line of it; paint N puts them on the last N of the three lines it has
 clear1() { cell=(); for (( i = 1; i <= wide; i++ )); do cell[i]=' '; done; }
 bar() { local x=$1 w=$2 c; local -F a d
@@ -27,7 +27,7 @@ frame() { local -F t=$(( (EPOCHREALTIME - began) / 2.2 )); (( turned )) && { tur
   clear1; bar 1 $wide $(( full * wide )) $(( (t - floor(t)) * (wide + 32) - 16 )); paint 2; }
 
 scene_open() { setopt localoptions noerrexit; typeset -gF full=0 began; typeset -g turned=0
-  if (( ! fancy )); then print "\n  $G${B}Glasshopper$N  $D⌘Tab for windows, not apps$N\n"; return 0; fi
+  if (( ! fancy )); then print "\n  $G${B}Glasshopper$N  ${D}The ⌘Tab your Mac deserves$N\n"; return 0; fi
   began=$EPOCHREALTIME; printf '\e[?25l'; repeat $H print; place; trap 'turned=1' WINCH; return 0; }          # what was on the screen moves up, nothing is erased
 scene_leave() { if (( fancy && ! closed )); then closed=1; row ${1:-9}; printf '\e[J\e[?25h'; fi; return 0; }  # the cursor comes back, below the scene
 trap 'scene_leave' EXIT; trap '[[ -n $job ]] && kill $job 2>/dev/null; scene_leave; exit 130' INT TERM
