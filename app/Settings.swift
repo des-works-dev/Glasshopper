@@ -115,7 +115,7 @@ struct Dial {
 /// The open settings: where the pieces lie, what the mouse does with them, the recording of a shortcut. The mouse comes from `GridHost` and not through SwiftUI:
 /// the grid never has the focus, and the check can play every movement.
 @Observable final class Tuning {
-    enum Piece: Int, CaseIterable { case all, delay, pads, size, blur, dim, own, round, gap, text, tint, fog, small, far, accept, cancel, save
+    enum Piece: Int, CaseIterable { case all, delay, pads, size, blur, fog, own, round, gap, text, tint, dim, small, far, accept, cancel, save
         var dial: Dial? { switch self { case .pads: .pads; case .gap: .gap; case .delay: .delay; case .size: .size; case .blur: .blur; case .dim: .dim; case .round: .round; case .text: .text; case .tint: .tint; case .fog: .fog; default: nil } }
         var field: Bool { self == .all || self == .own }
         var flip: (name: String, path: WritableKeyPath<Choice, Bool>)? { switch self { case .small: ("Minimized", \.small); case .far: ("Other Desktops", \.far); default: nil } }
