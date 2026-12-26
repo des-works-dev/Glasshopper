@@ -17,11 +17,11 @@ In the end I vibe-coded my own. Does it have bugs? Of course it does. But now th
 
 ## How it works
 
-**Tap ⌘Tab** and you are back in the previous window. Nothing flashes on the way.
+**Tap ⌘Tab** to flip between your last two windows. The grid stays out of it, so nothing flashes on every switch.
 
-**Hold ⌘Tab** and you see everything you have open: real pictures of real windows, the latest first, with the minimized ones and those on other desktops. Let go on the one you want. That's the whole manual.
+**Hold ⌘Tab** and the grid opens: every window you have, with a preview, most recent first, minimized ones and other desktops included.
 
-**The pause is on purpose.** The grid waits a tenth of a second, so a quick tap never flashes it in your face. Too slow for you? Too fast? **Hold to Show** in the settings goes from 0 to 0.3 seconds.
+A hold starts at 0.1 seconds. The settings take it anywhere from 0 to 0.3.
 
 https://github.com/user-attachments/assets/90298f4f-3a97-426f-b758-16a89eda6a26
 
@@ -34,9 +34,9 @@ https://github.com/user-attachments/assets/90298f4f-3a97-426f-b758-16a89eda6a26
 </picture>
 </p>
 
-This is the part I'm proud of. Press **S** while the grid is open, and the settings slide in under your own windows. No separate preferences window, no guessing: you drag, the glass changes.
+The part I'm proud of. Press **S** while the grid is open and the settings slide in right under it. No separate preferences window: your own windows are the preview.
 
-Corners, gaps, padding, text, blur, tint, how dark the desktop gets. You can also hide minimized windows or other desktops, and change both shortcuts. Went too far? **Esc** and nothing happened.
+Corners, spacing, padding, text size, blur, tint, background dimming. You can also hide minimized windows or other desktops, and remap both shortcuts. Got carried away? **Esc** puts everything back.
 
 ![The same two windows in three looks: clear glass with round corners, tight black cards with small text, and frosted glass with wide margins.](images/looks.webp)
 
@@ -46,27 +46,23 @@ Corners, gaps, padding, text, blur, tint, how dark the desktop gets. You can als
 
 ![Three Safari windows side by side in the grid.](images/app-windows.webp)
 
-The same grid, but only with the windows of the app you are in.
+Same grid, only the app you're in.
 
 ## Clean up while you're here
 
 ![Three cards, each with the pointer on another button: Quit, Close, Minimize.](images/buttons.webp)
 
-Spotted a window you forgot about last Tuesday? Close it right there, without going to it. If the app wants to ask about unsaved work, its window comes back.
+Found a window you forgot about last Tuesday? Close it from the grid. If the app objects over unsaved work, the window comes back.
 
 | Key | What it does |
 |:--|:--|
-| <kbd>Tab</kbd> <kbd>→</kbd> | next window |
-| <kbd>⇧ Tab</kbd> <kbd>←</kbd> or the key above Tab | previous window |
-| <kbd>↑</kbd> <kbd>↓</kbd> | another row |
-| <kbd>Return</kbd> or just let go | go to the window |
+| <kbd>⇧ Tab</kbd> or the key above Tab | step back |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | move around the grid |
 | <kbd>W</kbd> | close the window |
 | <kbd>D</kbd> | minimize it |
 | <kbd>Q</kbd> | quit the whole app (Finder only closes its window) |
 | <kbd>S</kbd> | settings |
 | <kbd>Esc</kbd> | never mind |
-
-The mouse works too.
 
 ## It lives in the menu bar
 
@@ -76,19 +72,15 @@ Same glass, five icons to choose from. The grasshopper is the correct choice, bu
 
 ## Install
 
-There is no ready download yet, so your Mac builds the app itself. No experience needed: copy, paste, wait a minute. You need macOS 26 or later.
+No prebuilt download yet, so you build it yourself. It takes macOS 26 and about a minute.
 
-**1. Open Terminal.** Press <kbd>⌘ Space</kbd>, type `Terminal`, press <kbd>Return</kbd>.
-
-**2. Get Apple's free tools.** Paste this and press <kbd>Return</kbd>:
+**1. Get Apple's command line tools**, if you don't have them:
 
 ```
 xcode-select --install
 ```
 
-A window opens: click **Install** and wait until it is done. If Terminal says the tools are already installed, go on.
-
-**3. Download and build Glasshopper.** Paste all of it at once and press <kbd>Return</kbd>:
+**2. Once that's done, build and install:**
 
 ```
 cd ~/Downloads &&
@@ -97,35 +89,33 @@ cd Glasshopper &&
 ./build.sh install
 ```
 
-It takes about a minute. Glasshopper lands in your Applications and opens by itself.
+Glasshopper lands in Applications and opens by itself. The folder in Downloads can go.
 
-**4. Allow two things** in the window that appears, then click **Restart** in it:
+**3. Grant two permissions** in the window that appears, then click **Restart**:
 
 - **Accessibility**, to catch the shortcuts and bring windows forward.
-- **Screen Recording**, to show what is in the windows.
+- **Screen Recording**, for the previews.
 
-Now hold <kbd>⌘ Tab</kbd>. After that you can delete the Glasshopper folder from Downloads.
-
-I know, "Screen Recording" sounds scary. The pictures stay in the memory of your Mac, the app never writes them to disk, and there is no network code in it at all. You don't have to believe me, the code is right here.
+Screen Recording sounds worse than it is. Previews stay in memory, nothing is written to disk, and there is no network code at all. Don't take my word for it, the source is right here.
 
 <details>
 <summary>macOS asks for the permissions again after every rebuild?</summary>
 <br>
 
-That is because the build has no certificate. If you have one, name it: `SIGN="Apple Development" ./build.sh`.
+The build isn't signed with a certificate. If you have one, pass it in: `SIGN="Apple Development" ./build.sh`.
 </details>
 
 ## About those bugs
 
-I have tried it on exactly one Mac with exactly one display, and without Stage Manager. Yours is different, so you will probably find something new. Please [open an issue](../../issues): what you pressed, what you expected, what happened instead, and your version of macOS.
+Tested on exactly one Mac, with one display and no Stage Manager. Your setup is different, so you'll probably find something new. [Open an issue](../../issues) and mention your macOS version.
 
-Known things that are not bugs, or not mine:
+Not bugs, or at least not mine:
 
-- **Password fields.** While you type a password, macOS gives the keys to nobody else, so you get the old ⌘Tab there.
-- **Another switcher.** If AltTab is running, Glasshopper leaves ⌘Tab to it and takes ⌃⌥Tab. It keeps ⌥Tab though: if both apps want that one, change it in either of them.
-- **W and D on another desktop.** macOS shows an app the buttons of a window only after you have been on its desktop. Until then the card comes right back. Quitting with Q works.
-- **No light theme.** It is always dark. The outline takes the accent color of your Mac.
-- **Quit it, and ⌘Tab belongs to macOS again.** Nothing to clean up.
+- **Password fields.** While one is focused, macOS shares the keyboard with nobody, so you get the stock ⌘Tab.
+- **Another switcher.** If AltTab is running, Glasshopper leaves ⌘Tab to it and takes ⌃⌥Tab. It still claims ⌥Tab, so if both want it, remap one.
+- **W and D on another desktop.** macOS doesn't expose a window's buttons until you've visited its desktop, so the card comes right back. Q works.
+- **Always dark.** The outline follows your accent color.
+- **Quit it** and ⌘Tab goes back to macOS. Nothing to clean up.
 
 <details>
 <summary>For those who read code</summary>
@@ -138,6 +128,6 @@ To check a build without opening anything on the screen, run `build/Glasshopper.
 
 ## License
 
-[MIT](LICENSE). Take it, change it, make it yours.
+[MIT](LICENSE)
 
 <p align="center"><br><sub>Made with ❤️ in Claude</sub></p>
