@@ -18,7 +18,9 @@ I press ⌘Tab thousands of times a day. I just want it to show my windows. All 
 
 For a long time I lived on other people's switchers. They worked, but there was always something: ugly, buggy, or both.
 
-So I gave up and made my own. Does it have bugs? Of course it does. But now they are my bugs, and they sit behind very nice glass.
+So I gave up and made my own. I built it just for myself, exactly the way I like it, with no plans to publish it. Only later I thought, why not? Maybe someone else will like it too, or even find it useful.
+
+Does it have bugs? Of course it does. But now they are my bugs, and they sit behind very nice glass.
 
 ## How it works
 
