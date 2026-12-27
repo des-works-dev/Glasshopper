@@ -12,7 +12,7 @@
 
 macOS has plenty of ways to switch windows, and I can't stand any of them.
 
-⌘Tab switches *apps*: five Safari windows, one icon. ⌘\` walks through an app's windows in a circle, blind. Ten windows? Good luck. Mission Control slowly throws everything across the screen, then sends you looking for your window with the cursor. App Exposé is tidier, but just as slow.
+⌘Tab switches *apps*: five Safari windows, one icon. ⌘\` walks through an app's windows in a circle, blind. Ten windows? Good luck. Mission Control slowly spreads all your windows across the screen, in no particular order, and you go hunting for the one you need. App Exposé is tidier, but just as slow.
 
 I press ⌘Tab thousands of times a day. I just want it to show my windows. All of them, the latest first. And ⌥Tab, when I only need the app I'm in.
 
